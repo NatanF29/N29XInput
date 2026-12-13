@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
 from src.core.hid_cloaker import HidHidePermissionError
+from src.core.mapper import resolve_profiles_dir
 from src.core.virtual_pad import VirtualPadState
 from src.main import check_hidhide_requires_elevation, parse_args
 from src.ui.app_window import XInputBridgeApp, discover_input_devices, discover_profiles
@@ -35,6 +38,20 @@ class MainAndUITests(unittest.TestCase):
         args = parse_args(["--no-uac", "--check"])
         self.assertTrue(args.no_uac)
         self.assertTrue(args.check)
+
+    def test_resolve_profiles_dir_supports_frozen_meipass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            meipass = Path(tmp) / "meipass"
+            bundled = meipass / "src" / "profiles"
+            bundled.mkdir(parents=True)
+            exe_dir = Path(tmp) / "dist"
+            exe_dir.mkdir(parents=True)
+            with (
+                patch("src.core.mapper.sys.frozen", True, create=True),
+                patch("src.core.mapper.sys._MEIPASS", str(meipass), create=True),
+                patch("src.core.mapper.sys.executable", str(exe_dir / "xinput-bridge.exe")),
+            ):
+                self.assertEqual(resolve_profiles_dir(), bundled)
 
     def test_app_window_smoke_lifecycle(self) -> None:
         app = XInputBridgeApp()

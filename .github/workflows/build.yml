@@ -1,0 +1,64 @@
+name: Build Windows Executable
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build xinput-bridge.exe (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies and PyInstaller
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Run unit tests and CLI check
+        shell: pwsh
+        run: |
+          python -m compileall -q src tests
+          python -m unittest discover -s tests -v
+          python -m src.main --check
+
+      - name: Build single-file executable with UAC manifest
+        shell: pwsh
+        run: |
+          .\scripts\build_exe.ps1
+
+      - name: Verify embedded UAC requireAdministrator manifest
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "dist\xinput-bridge.exe"
+          $bytes = [System.IO.File]::ReadAllBytes($exe)
+          $ascii = [System.Text.Encoding]::ASCII.GetString($bytes)
+          if ($ascii -notmatch "requireAdministrator") {
+            throw "Embedded UAC requireAdministrator manifest was not found in dist\xinput-bridge.exe!"
+          }
+          Write-Host "Verified requireAdministrator manifest in $exe"
+
+      - name: Upload xinput-bridge.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xinput-bridge-windows-x64
+          path: |
+            dist/xinput-bridge.exe
+            dist/xinput-bridge.exe.sha256
+          if-no-files-found: error
+          retention-days: 90

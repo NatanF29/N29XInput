@@ -7,6 +7,7 @@ import json
 import logging
 import math
 from pathlib import Path
+import sys
 import threading
 import time
 from typing import Any, Callable, Literal, Mapping
@@ -16,7 +17,22 @@ from src.core.virtual_pad import AXIS_MAX, AXIS_MIN, VirtualPadState, VirtualXbo
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PROFILES_DIR = Path(__file__).resolve().parent.parent / "profiles"
+
+def resolve_profiles_dir() -> Path:
+    """Resolves the profiles directory for both source and PyInstaller frozen builds."""
+    if getattr(sys, "frozen", False):
+        external_dir = Path(sys.executable).resolve().parent / "profiles"
+        if external_dir.is_dir():
+            return external_dir
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            bundled = Path(meipass) / "src" / "profiles"
+            if bundled.is_dir():
+                return bundled
+    return Path(__file__).resolve().parent.parent / "profiles"
+
+
+DEFAULT_PROFILES_DIR = resolve_profiles_dir()
 DEFAULT_SWITCH_PRO_PROFILE_PATH = DEFAULT_PROFILES_DIR / "default_switch_pro.json"
 
 DeadzoneMode = Literal["radial", "axial"]

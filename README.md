@@ -94,4 +94,18 @@ xinput-bridge/
 python -m unittest discover -s tests -v
 ```
 
+## Build do Executável (`xinput-bridge.exe`)
+
+Para gerar localmente um executável único com manifesto UAC (`--uac-admin`) via PyInstaller:
+
+```powershell
+.\scripts\build_exe.ps1 -InstallDeps
+```
+
+O binário será gerado em `dist\xinput-bridge.exe` (junto com `dist\xinput-bridge.exe.sha256`).
+
+### Build Automático no GitHub Actions
+
+Ao enviar uma tag iniciada por `v` (ex.: `git tag v0.1.0; git push origin v0.1.0`), o workflow [.github/workflows/build.yml](.github/workflows/build.yml) executa os testes, gera `xinput-bridge.exe` com `--uac-admin` e publica o artifact `xinput-bridge-windows-x64` na aba **Actions**.
+
 Para mais detalhes sobre o fluxo interno de dados, consulte [ARCHITECTURE.md](docs/ARCHITECTURE.md).
