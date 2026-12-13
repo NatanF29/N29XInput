@@ -46,6 +46,7 @@ Write-Host "Python   : $PythonExe"
 
 if ($InstallDeps) {
     Write-Host "[*] Installing runtime dependencies and PyInstaller..." -ForegroundColor Cyan
+    $env:VGAMEPAD_SKIP_VIGEMBUS_INSTALL = "true"
     & $PythonExe -m pip install --upgrade pip
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $PythonExe -m pip install -r (Join-Path $RepoRoot "requirements.txt") pyinstaller

@@ -40,8 +40,11 @@ Para apenas verificar o status dos drivers:
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+$env:VGAMEPAD_SKIP_VIGEMBUS_INSTALL = "true"
 pip install -r requirements.txt
 ```
+
+> **Por que `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true`?** Evita que o `setup.py` do `vgamepad` abra o instalador MSI interativo do ViGEmBus durante o `pip install` (já tratado pelo `scripts/setup_drivers.ps1`).
 
 ## Como Usar
 

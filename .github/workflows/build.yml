@@ -13,6 +13,8 @@ jobs:
   build-windows:
     name: Build xinput-bridge.exe (Windows x64)
     runs-on: windows-latest
+    env:
+      VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
 
     steps:
       - name: Check out repository
