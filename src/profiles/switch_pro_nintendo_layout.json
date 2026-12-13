@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "name": "Switch Pro (Layout Nintendo)",
+  "description": "Maps Nintendo Switch Pro Controller 1:1 preserving Nintendo face labels (A->A, B->B, X->X, Y->Y) onto the virtual Xbox 360 controller.",
+  "polling_hz": 250,
+  "nintendo_layout": {
+    "swap_ab": false,
+    "swap_xy": false
+  },
+  "button_mapping": {
+    "A": "A",
+    "B": "B",
+    "X": "X",
+    "Y": "Y",
+    "L": "LB",
+    "R": "RB",
+    "MINUS": "BACK",
+    "PLUS": "START",
+    "HOME": "GUIDE",
+    "LS": "LS",
+    "RS": "RS",
+    "DPAD_UP": "DPAD_UP",
+    "DPAD_DOWN": "DPAD_DOWN",
+    "DPAD_LEFT": "DPAD_LEFT",
+    "DPAD_RIGHT": "DPAD_RIGHT"
+  },
+  "trigger_mapping": {
+    "left": "ZL",
+    "right": "ZR",
+    "digital_threshold": 0.5
+  },
+  "sticks": {
+    "left": {
+      "deadzone_mode": "radial",
+      "deadzone": 0.08,
+      "anti_deadzone": 0.0,
+      "sensitivity": 1.0,
+      "response_curve": 1.0,
+      "invert_x": false,
+      "invert_y": false
+    },
+    "right": {
+      "deadzone_mode": "radial",
+      "deadzone": 0.08,
+      "anti_deadzone": 0.0,
+      "sensitivity": 1.0,
+      "response_curve": 1.0,
+      "invert_x": false,
+      "invert_y": false
+    }
+  }
+}

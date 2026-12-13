@@ -311,20 +311,36 @@ def _extract_device_entries(payload: Any) -> list[dict[str, Any]]:
     return entries
 
 
-def _parse_json_or_lines(raw_output: str) -> Any:
-    """Parses JSON stdout from HidHideCLI, falling back to cleaned lines."""
+def _extract_cli_prefixed_values(raw_output: str, prefix: str) -> list[str]:
+    """Extracts values from JSON arrays or HidHideCLI lines like ``--app-reg \"...\"``."""
     text = raw_output.strip()
     if not text:
         return []
     try:
-        return json.loads(text)
+        parsed = json.loads(text)
     except json.JSONDecodeError:
-        # Strip quotes/whitespace when CLI returns line-delimited paths.
-        return [
-            line.strip().strip('"').strip("'")
-            for line in text.splitlines()
-            if line.strip()
-        ]
+        values: list[str] = []
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            if line.lower().startswith(prefix.lower()):
+                line = line[len(prefix) :].strip()
+            line = line.strip('"').strip("'").strip()
+            if line:
+                values.append(line)
+        return values
+
+    results: list[str] = []
+    if isinstance(parsed, list):
+        for item in parsed:
+            if isinstance(item, str) and item:
+                results.append(item)
+            elif isinstance(item, dict):
+                path = item.get("deviceInstancePath") or item.get("DeviceInstancePath")
+                if isinstance(path, str) and path:
+                    results.append(path)
+    return results
 
 
 def _register_active_cloaker(cloaker: HidHideCloaker) -> None:
@@ -492,17 +508,7 @@ class HidHideCloaker:
     def list_hidden_devices(self) -> list[str]:
         """Returns Device Instance Paths currently hidden in HidHide (``--dev-list``)."""
         raw = self._run_cli("--dev-list")
-        parsed = _parse_json_or_lines(raw)
-        paths: list[str] = []
-        if isinstance(parsed, list):
-            for item in parsed:
-                if isinstance(item, str) and item:
-                    paths.append(item)
-                elif isinstance(item, dict):
-                    path = item.get("deviceInstancePath") or item.get("DeviceInstancePath")
-                    if isinstance(path, str) and path:
-                        paths.append(path)
-        return paths
+        return _extract_cli_prefixed_values(raw, "--dev-hide")
 
     def list_gaming_devices(
         self,
@@ -522,7 +528,10 @@ class HidHideCloaker:
                 return list_hid_instance_paths_windows(gaming_only=not include_all)
             raise
 
-        payload = _parse_json_or_lines(raw)
+        try:
+            payload = json.loads(raw.strip()) if raw.strip() else []
+        except json.JSONDecodeError:
+            payload = _extract_cli_prefixed_values(raw, "--dev-hide")
         entries = _extract_device_entries(payload)
 
         try:
@@ -569,16 +578,15 @@ class HidHideCloaker:
     def list_registered_apps(self) -> list[str]:
         """Returns application executable paths whitelisted in HidHide (``--app-list``)."""
         raw = self._run_cli("--app-list")
-        parsed = _parse_json_or_lines(raw)
-        return [str(item) for item in parsed if isinstance(item, str) and item]
+        return _extract_cli_prefixed_values(raw, "--app-reg")
 
     def get_cloak_state(self) -> bool:
         """Returns True if HidHide global cloaking is active (``--cloak-state``)."""
         raw = self._run_cli("--cloak-state").strip()
         lowered = raw.lower()
-        if lowered in {"true", "on", "1", "active", "enabled"}:
+        if "--cloak-on" in lowered or lowered in {"true", "on", "1", "active", "enabled"}:
             return True
-        if lowered in {"false", "off", "0", "inactive", "disabled"}:
+        if "--cloak-off" in lowered or lowered in {"false", "off", "0", "inactive", "disabled"}:
             return False
         try:
             parsed = json.loads(raw)

@@ -155,6 +155,33 @@ class HidHideCloakerTests(unittest.TestCase):
             with self.assertRaises(HidHideCommandError):
                 cloaker.get_cloak_state()
 
+    def test_parses_real_hidhidecli_command_lines_and_cloak_state(self) -> None:
+        cloaker = HidHideCloaker(
+            cli_path=self.fake_cli,
+            auto_restore=False,
+            install_handlers=False,
+        )
+
+        def fake_run(cmd, **_kwargs):
+            flag = cmd[1]
+            if flag == "--app-list":
+                out = '--app-reg "C:\\Program Files\\Steam\\steam.exe"\n'
+            elif flag == "--dev-list":
+                out = '--dev-hide "HID\\VID_057E&PID_2009\\8&1C31F10A&0&0000"\n'
+            elif flag == "--cloak-state":
+                out = "--cloak-off\n"
+            else:
+                out = ""
+            return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+
+        with patch("src.core.hid_cloaker.subprocess.run", side_effect=fake_run):
+            self.assertEqual(cloaker.list_registered_apps(), [r"C:\Program Files\Steam\steam.exe"])
+            self.assertEqual(
+                cloaker.list_hidden_devices(),
+                [r"HID\VID_057E&PID_2009\8&1C31F10A&0&0000"],
+            )
+            self.assertFalse(cloaker.get_cloak_state())
+
 
 if __name__ == "__main__":
     unittest.main()

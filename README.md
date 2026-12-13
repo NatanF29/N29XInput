@@ -1,41 +1,41 @@
 # xinput-bridge
 
-Open-source Windows utility in Python for emulating virtual **Xbox 360 (XInput)** controllers from **Nintendo Switch Pro** controllers, generic **DirectInput/HID** gamepads, and **Keyboard + Mouse**, while hiding the physical input device from games to prevent double-input conflicts.
+Utilitário open-source em Python para Windows que emula controles **Xbox 360 (XInput)** virtuais a partir de **Nintendo Switch Pro**, controles **DirectInput/HID genéricos** e **Teclado & Mouse**, ocultando o controle físico dos jogos via **HidHide** para evitar conflito de duplo input.
 
-## Planned Architecture
+## Recursos
 
-- **Virtual Controller Emulation:** ViGEmBus via `vgamepad`
-- **Device Hiding (Anti-Double-Input):** HidHide CLI / device cloaking integration
-- **Input Backends:**
-  - `hidapi` for low-level HID / Nintendo Switch Pro communication
-  - `pygame` for generic DirectInput/XInput controller polling
-  - `pynput` for keyboard & mouse capture and remapping
-- **Desktop UI:** `customtkinter`
+- **Emulação XInput nativa (ViGEmBus):** Botões digitais, gatilhos analógicos (`0..255`), analógicos L/R (`-32768..32767`) e retorno de vibração (**rumble**).
+- **Modo Invisível (HidHide):** Registra o executável na whitelist (`--app-reg`) e oculta o controle físico dos jogos (`--dev-hide` / `--cloak-on`), restaurando automaticamente (`--dev-unhide` / `--cloak-off`) ao encerrar ou em caso de falha (`atexit`, sinais e `excepthook`).
+- **Leitores Modulares:**
+  - `hidapi`: suporte nativo ao Switch Pro Controller (`057E:2009`) com Report `0x30`, sticks de 12 bits, auto-calibração e HD rumble.
+  - `pygame`: suporte a controles DirectInput/SDL genéricos.
+  - `pynput`: captura de Teclado & Mouse (WASD, setas/mouse, cliques e botões).
+- **Perfis JSON Configuráveis:** Mapeamento 1:1, inversão opcional `A↔B` / `X↔Y` (Nintendo ↔ Xbox), deadzone `radial` ou `axial`, sensibilidade e curva de resposta a `250 Hz` (`4 ms`).
+- **Interface Dark (`customtkinter`):** Seletor de dispositivos e perfis, switch de Modo Invisível e monitor visual em tempo real do controle virtual XInput.
 
-## Project Structure
-
-```text
-xinput-bridge/
-├── assets/          # Icons, controller diagrams, and UI assets
-├── docs/            # Architecture notes, driver setup guides, and protocol references
-├── scripts/         # Setup, driver installation (ViGEmBus/HidHide), and helper scripts
-├── src/
-│   ├── core/        # Device discovery, HID/DirectInput readers, XInput mapper, HidHide bridge
-│   ├── profiles/    # Input mapping profiles and serialization
-│   └── ui/          # CustomTkinter desktop interface
-├── .gitignore
-├── README.md
-└── requirements.txt
-```
-
-## Prerequisites (Windows)
+## Pré-requisitos (Windows)
 
 - Windows 10 / 11
 - Python 3.11+
-- [ViGEmBus](https://github.com/nefarius/ViGEmBus) driver (for virtual Xbox 360 controller emulation)
-- [HidHide](https://github.com/nefarius/HidHide) driver (for hiding physical HID controllers from games)
+- Drivers **ViGEmBus** e **HidHide** (Nefarius)
 
-## Setup
+### 1. Instalar / Verificar Drivers
+
+Execute o script de setup (como Administrador caso algum driver precise ser instalado):
+
+```powershell
+.\scripts\setup_drivers.ps1
+```
+
+Para apenas verificar o status dos drivers:
+
+```powershell
+.\scripts\setup_drivers.ps1 -CheckOnly
+```
+
+> **Nota:** Se o HidHide for instalado pela primeira vez, reinicie o Windows antes de ativar o Modo Invisível.
+
+### 2. Instalar Dependências Python
 
 ```powershell
 python -m venv .venv
@@ -43,6 +43,55 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-## License
+## Como Usar
 
-TBD (Open Source)
+Inicie a interface gráfica:
+
+```powershell
+python -m src.main
+```
+
+- Se o **HidHide** estiver instalado e exigir privilégios administrativos para alterar regras de ocultação, o `src/main.py` solicitará elevação via **UAC** automaticamente.
+- Caso queira iniciar sem prompt de UAC (ex.: usando apenas Teclado & Mouse ou sem ocultação HidHide):
+
+```powershell
+python -m src.main --no-uac
+```
+
+### Perfis Inclusos (`src/profiles/`)
+
+- `default_switch_pro.json` — **Switch Pro (Layout Xbox)**: inverte `A↔B` e `X↔Y` para a posição padrão Xbox, deadzone radial `0.08`, polling `250 Hz`.
+- `switch_pro_nintendo_layout.json` — **Switch Pro (Layout Nintendo)**: mantém rótulos originais (`A→A`, `B→B`, `X→X`, `Y→Y`).
+- `keyboard_wasd.json` — **Teclado WASD**: perfil otimizado para Teclado & Mouse.
+
+## Estrutura do Projeto
+
+```text
+xinput-bridge/
+├── docs/
+│   └── ARCHITECTURE.md              # Fluxo de dados e arquitetura interna
+├── scripts/
+│   └── setup_drivers.ps1            # Verificação/instalação ViGEmBus e HidHide
+├── src/
+│   ├── core/
+│   │   ├── hid_cloaker.py           # Integração HidHideCLI + fail-safe atexit/crash
+│   │   ├── input_reader.py          # Leitores hidapi (Switch Pro), pygame e pynput
+│   │   ├── mapper.py                # Perfis JSON, deadzone/curvas e loop 250 Hz
+│   │   └── virtual_pad.py           # Wrapper vgamepad.VX360Gamepad + rumble
+│   ├── profiles/                    # Perfis JSON configuráveis
+│   ├── ui/
+│   │   └── app_window.py            # Interface CustomTkinter + Monitor XInput
+│   └── main.py                      # Launcher com verificação condicional de UAC
+├── tests/                           # Testes unitários
+├── .gitignore
+├── README.md
+└── requirements.txt
+```
+
+## Testes
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Para mais detalhes sobre o fluxo interno de dados, consulte [ARCHITECTURE.md](docs/ARCHITECTURE.md).
