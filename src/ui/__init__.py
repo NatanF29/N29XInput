@@ -1,0 +1,1 @@
+"""CustomTkinter graphical user interface."""

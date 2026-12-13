@@ -1,0 +1,1 @@
+"""xinput-bridge source package."""

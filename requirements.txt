@@ -1,0 +1,5 @@
+vgamepad
+hidapi
+pygame
+pynput
+customtkinter
