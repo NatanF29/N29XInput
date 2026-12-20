@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "name": "USB Genérico (DirectInput)",
+  "description": "Default mapping for generic USB DirectInput/HID controllers with customizable button remapping.",
+  "polling_hz": 250,
+  "nintendo_layout": {
+    "swap_ab": false,
+    "swap_xy": false
+  },
+  "button_mapping": {
+    "BTN_0": "Y",
+    "BTN_1": "B",
+    "BTN_2": "A",
+    "BTN_3": "X",
+    "BTN_4": "LB",
+    "BTN_5": "RB",
+    "BTN_8": "BACK",
+    "BTN_9": "START",
+    "BTN_10": "LS",
+    "BTN_11": "RS",
+    "DPAD_UP": "DPAD_UP",
+    "DPAD_DOWN": "DPAD_DOWN",
+    "DPAD_LEFT": "DPAD_LEFT",
+    "DPAD_RIGHT": "DPAD_RIGHT"
+  },
+  "trigger_mapping": {
+    "left": "BTN_6",
+    "right": "BTN_7",
+    "digital_threshold": 0.5
+  },
+  "sticks": {
+    "left": {
+      "deadzone_mode": "radial",
+      "deadzone": 0.1,
+      "anti_deadzone": 0.0,
+      "sensitivity": 1.0,
+      "response_curve": 1.0,
+      "invert_x": false,
+      "invert_y": false
+    },
+    "right": {
+      "deadzone_mode": "radial",
+      "deadzone": 0.1,
+      "anti_deadzone": 0.0,
+      "sensitivity": 1.0,
+      "response_curve": 1.0,
+      "invert_x": false,
+      "invert_y": false
+    }
+  }
+}

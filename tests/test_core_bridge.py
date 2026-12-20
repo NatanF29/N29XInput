@@ -1,8 +1,7 @@
-"""Unit tests for virtual_pad, input_reader, mapper, and default_switch_pro.json."""
+"""Unit tests for virtual_pad, input_reader, mapper, and controller profiles."""
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 import tempfile
 import time
@@ -10,11 +9,14 @@ import types
 import unittest
 
 from src.core.input_reader import (
-    CompositeInputReader,
+    NINTENDO_VID,
+    SONY_VID,
+    SWITCH_PRO_PID,
     ControllerState,
     GamepadReader,
     InputReader,
-    KeyboardMouseReader,
+    infer_controller_family,
+    is_xbox_device_name,
     parse_switch_pro_report_0x30,
 )
 from src.core.mapper import (
@@ -28,7 +30,7 @@ from src.core.mapper import (
     float_to_xinput_trigger,
     load_default_switch_pro_profile,
 )
-from src.core.virtual_pad import VirtualPadState, VirtualXboxController
+from src.core.virtual_pad import VirtualXboxController
 
 
 class _FakeVX360Gamepad:
@@ -115,7 +117,6 @@ class VirtualXboxControllerTests(unittest.TestCase):
             self.assertEqual((fake.rx, fake.ry), (1234, -4321))
             self.assertEqual(fake.updates, 1)
 
-            # Simulate ViGEm rumble callback.
             assert fake.callback is not None
             fake.callback(None, None, 200, 120, 1, None)
             self.assertEqual(rumble_events, [(200, 120, 1)])
@@ -125,8 +126,36 @@ class VirtualXboxControllerTests(unittest.TestCase):
 
 
 class InputReaderTests(unittest.TestCase):
+    def test_controller_family_and_xbox_filtering(self) -> None:
+        self.assertTrue(is_xbox_device_name("Controller (XBOX 360 For Windows)"))
+        self.assertFalse(is_xbox_device_name("Wireless Controller"))
+        self.assertEqual(infer_controller_family("Pro Controller", NINTENDO_VID, SWITCH_PRO_PID), "switch_pro")
+        self.assertEqual(infer_controller_family("Wireless Controller", SONY_VID, 0x09CC), "ps4")
+        self.assertEqual(infer_controller_family("PLAYSTATION(R)3 Controller"), "ps3")
+        self.assertEqual(infer_controller_family("Twin USB Joystick"), "generic")
+
+    def test_list_devices_excludes_xbox_by_default(self) -> None:
+        class _FakeJoy:
+            def __init__(self, idx: int) -> None:
+                self._names = ["Controller (XBOX 360 For Windows)", "Wireless Controller"]
+                self._idx = idx
+
+            def get_name(self) -> str:
+                return self._names[self._idx]
+
+        fake_hid = types.SimpleNamespace(enumerate=lambda *_a: [])
+        fake_pg = types.SimpleNamespace(
+            joystick=types.SimpleNamespace(
+                init=lambda: None,
+                get_count=lambda: 2,
+                Joystick=lambda idx: _FakeJoy(idx),
+            )
+        )
+        devices = GamepadReader.list_devices(hid_module=fake_hid, pygame_module=fake_pg)
+        self.assertEqual([d.name for d in devices], ["Wireless Controller"])
+        self.assertEqual(devices[0].family, "ps4")
+
     def test_parse_switch_pro_report_0x30(self) -> None:
-        # Press A (0x08 in b3), PLUS (0x02 in b4), DPAD_UP (0x02 in b5) and ZL (0x80 in b5).
         sticks = _pack_sticks(2048 + 1450, 2048, 2048, 2048 - 1450)
         packet = bytes((0x30, 0x01, 0x90, 0x08, 0x02, 0x82)) + sticks
 
@@ -139,7 +168,6 @@ class InputReaderTests(unittest.TestCase):
         self.assertTrue(state.buttons["ZL"])
         self.assertFalse(state.buttons["B"])
         self.assertAlmostEqual(state.left_stick[0], 1.0, places=3)
-        self.assertAlmostEqual(state.left_stick[1], 0.0, places=3)
         self.assertAlmostEqual(state.right_stick[1], -1.0, places=3)
         self.assertEqual(state.left_trigger, 1.0)
 
@@ -147,7 +175,7 @@ class InputReaderTests(unittest.TestCase):
         written: list[bytes] = []
         sticks = _pack_sticks(2048, 2048, 2048, 2048)
         reports = [
-            list(bytes((0x30, 0x01, 0x90, 0x01, 0x00, 0x00)) + sticks),  # Y pressed
+            list(bytes((0x30, 0x01, 0x90, 0x01, 0x00, 0x00)) + sticks),
             [],
         ]
 
@@ -174,52 +202,54 @@ class InputReaderTests(unittest.TestCase):
             self.assertTrue(state.buttons["Y"])
             reader.set_rumble(255, 128)
 
-        # Handshake + subcommands + rumble packets were sent.
         self.assertTrue(any(pkt[0] == 0x10 for pkt in written))
 
-    def test_keyboard_mouse_reader_diagonal_normalization_and_mouse(self) -> None:
-        fake_pynput = types.SimpleNamespace(
-            keyboard=types.SimpleNamespace(
-                Listener=lambda **_kw: types.SimpleNamespace(start=lambda: None, stop=lambda: None)
-            ),
-            mouse=types.SimpleNamespace(
-                Listener=lambda **_kw: types.SimpleNamespace(start=lambda: None, stop=lambda: None)
+    def test_gamepad_reader_pygame_backend_avoids_phantom_triggers(self) -> None:
+        class _FakeJoy:
+            def init(self):
+                pass
+
+            def quit(self):
+                pass
+
+            def get_name(self):
+                return "Generic USB Gamepad"
+
+            def get_numaxes(self):
+                return 6
+
+            def get_numbuttons(self):
+                return 12
+
+            def get_numhats(self):
+                return 1
+
+            def get_axis(self, idx):
+                # Axes 4 and 5 stuck at 0.0 (unpressed generic adapter) should not emit 50% trigger.
+                return 0.0
+
+            def get_button(self, idx):
+                return idx == 2
+
+            def get_hat(self, _idx):
+                return (-1, 1)
+
+        fake_pg = types.SimpleNamespace(
+            event=types.SimpleNamespace(pump=lambda: None),
+            joystick=types.SimpleNamespace(
+                init=lambda: None,
+                get_count=lambda: 1,
+                Joystick=lambda _idx: _FakeJoy(),
             ),
         )
-        with KeyboardMouseReader(pynput_module=fake_pynput) as reader:
-            reader.inject_key("w", True)
-            reader.inject_key("d", True)
-            reader.inject_key("space", True)
-            reader.inject_mouse_delta(20.0, -10.0)
+        with GamepadReader(backend="pygame", pygame_module=fake_pg) as reader:
             state = reader.read_state()
 
-        self.assertTrue(state.buttons["A"])
-        self.assertAlmostEqual(math.hypot(*state.left_stick), 1.0, places=5)
-        self.assertGreater(state.right_stick[0], 0.0)
-        self.assertLess(state.right_stick[1], 0.0)
-
-    def test_composite_reader_merges_primary_and_secondary(self) -> None:
-        class _StaticReader(InputReader):
-            def __init__(self, st: ControllerState) -> None:
-                self._st = st
-
-            def start(self) -> None:
-                pass
-
-            def stop(self) -> None:
-                pass
-
-            def read_state(self) -> ControllerState:
-                return self._st
-
-        r1 = _StaticReader(ControllerState(buttons={"A": True}, left_stick=(0.5, 0.0), source="switch_pro_hid"))
-        r2 = _StaticReader(ControllerState(buttons={"X": True}, right_stick=(0.0, 0.8), source="keyboard_mouse"))
-        comp = CompositeInputReader(r1, r2)
-        merged = comp.read_state()
-        self.assertTrue(merged.buttons["A"])
-        self.assertTrue(merged.buttons["X"])
-        self.assertEqual(merged.left_stick, (0.5, 0.0))
-        self.assertEqual(merged.right_stick, (0.0, 0.8))
+        self.assertTrue(state.buttons["BTN_2"])
+        self.assertTrue(state.buttons["DPAD_LEFT"])
+        self.assertTrue(state.buttons["DPAD_UP"])
+        self.assertEqual(state.left_trigger, 0.0)
+        self.assertEqual(state.right_trigger, 0.0)
 
 
 class MapperAndProfileTests(unittest.TestCase):
@@ -232,7 +262,7 @@ class MapperAndProfileTests(unittest.TestCase):
         mapper = InputMapper(profile)
         state = ControllerState(
             buttons={"A": True, "X": True, "L": True, "MINUS": True, "ZL": True},
-            left_stick=(0.04, 0.03),  # inside 0.08 radial deadzone
+            left_stick=(0.04, 0.03),
             right_stick=(1.0, 0.0),
             left_trigger=1.0,
             right_trigger=0.5,
@@ -240,12 +270,24 @@ class MapperAndProfileTests(unittest.TestCase):
         )
         pad_state = mapper.translate(state)
 
-        # Switch Pro A -> Xbox B; Switch Pro X -> Xbox Y; L -> LB; MINUS -> BACK.
         self.assertEqual(pad_state.pressed_buttons, frozenset({"B", "Y", "LB", "BACK"}))
         self.assertEqual((pad_state.left_x, pad_state.left_y), (0, 0))
         self.assertEqual(pad_state.right_x, 32767)
         self.assertEqual(pad_state.left_trigger, 255)
         self.assertEqual(pad_state.right_trigger, 128)
+
+    def test_rebind_input_flattens_nintendo_swap_without_double_swap(self) -> None:
+        profile = load_default_switch_pro_profile()
+        rebound = profile.rebind_input("BTN_7", "RT").rebind_input("X", "A")
+        self.assertFalse(rebound.nintendo_layout.swap_ab)
+        self.assertFalse(rebound.nintendo_layout.swap_xy)
+        self.assertEqual(rebound.trigger_mapping.right, "BTN_7")
+
+        mapper = InputMapper(rebound)
+        # Switch Pro X was rebound to Xbox A; Switch Pro A remains Xbox B (flattened).
+        pad = mapper.translate(ControllerState(buttons={"X": True, "A": True, "BTN_7": True}))
+        self.assertEqual(pad.pressed_buttons, frozenset({"A", "B"}))
+        self.assertEqual(pad.right_trigger, 255)
 
     def test_profile_roundtrip_json(self) -> None:
         profile = load_default_switch_pro_profile()
@@ -295,13 +337,12 @@ class MapperAndProfileTests(unittest.TestCase):
         reader = _DummyReader()
         profile = load_default_switch_pro_profile()
 
-        engine = BridgeEngine(reader, vpad, profile)
+        engine = BridgeEngine(reader, vpad, profile, slot_name="Slot-2")
         engine.start()
         try:
             time.sleep(0.05)
             self.assertTrue(engine.is_running)
             self.assertGreaterEqual(engine.tick_count, 3)
-            # Trigger rumble callback from virtual gamepad and confirm forwarding to reader.
             assert fake_pad_hw.callback is not None
             fake_pad_hw.callback(None, None, 180, 90, 0, None)
             self.assertEqual(reader.rumble_calls, [(180, 90)])

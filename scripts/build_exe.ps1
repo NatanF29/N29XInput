@@ -1,14 +1,14 @@
 <#
 .SYNOPSIS
-    Builds a single-file Windows executable (dist\xinput-bridge.exe) via PyInstaller.
+    Builds a single-file portable Windows executable (dist\N29XInput.exe) via PyInstaller.
 
 .DESCRIPTION
-    Packages xinput-bridge using PyInstaller (--onefile --windowed --uac-admin),
-    bundling JSON profiles, CustomTkinter assets, ViGEm/vgamepad binaries, hidapi,
-    and pynput Windows backends into dist\xinput-bridge.exe.
+    Generates N29XInput icon assets if missing and packages the application using
+    PyInstaller (--onefile --windowed --uac-admin), bundling JSON profiles, icons,
+    CustomTkinter assets, ViGEm/vgamepad binaries, hidapi, pygame, and pystray.
 
 .PARAMETER PythonExe
-    Path to the Python interpreter to use. Defaults to "python" (or active .venv).
+    Path to the Python interpreter to use. Defaults to active .venv or "python".
 
 .PARAMETER InstallDeps
     Installs runtime requirements and PyInstaller before building.
@@ -40,7 +40,7 @@ if (-not $PythonExe) {
     }
 }
 
-Write-Host "=== xinput-bridge PyInstaller Build ===" -ForegroundColor Green
+Write-Host "=== N29XInput PyInstaller Build ===" -ForegroundColor Green
 Write-Host "RepoRoot : $RepoRoot"
 Write-Host "Python   : $PythonExe"
 
@@ -59,6 +59,14 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
+$icoPath = Join-Path $RepoRoot "assets\n29xinput.ico"
+$pngPath = Join-Path $RepoRoot "assets\n29xinput.png"
+if (-not (Test-Path $icoPath) -or -not (Test-Path $pngPath)) {
+    Write-Host "[*] Generating N29XInput icon assets..." -ForegroundColor Cyan
+    & $PythonExe (Join-Path $RepoRoot "scripts\generate_icon.py")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
 $pyInstallerArgs = @(
     "-m", "PyInstaller",
     "--noconfirm",
@@ -66,15 +74,17 @@ $pyInstallerArgs = @(
     "--onefile",
     "--windowed",
     "--uac-admin",
-    "--name", "xinput-bridge",
+    "--name", "N29XInput",
+    "--icon", $icoPath,
     "--paths", $RepoRoot,
     "--add-data", "src/profiles;src/profiles",
+    "--add-data", "assets;assets",
     "--collect-all", "customtkinter",
     "--collect-all", "vgamepad",
     "--collect-all", "hid",
-    "--hidden-import", "pynput.keyboard._win32",
-    "--hidden-import", "pynput.mouse._win32",
     "--hidden-import", "pygame",
+    "--hidden-import", "pystray._win32",
+    "--hidden-import", "PIL._tkinter_finder",
     "src/main.py"
 )
 
@@ -84,14 +94,14 @@ if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller failed with exit code $LASTEXITCODE."
 }
 
-$exePath = Join-Path $RepoRoot "dist\xinput-bridge.exe"
+$exePath = Join-Path $RepoRoot "dist\N29XInput.exe"
 if (-not (Test-Path $exePath)) {
     throw "Expected output executable not found at '$exePath'."
 }
 
 $hash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
 $hashFile = "$exePath.sha256"
-"$hash  xinput-bridge.exe" | Out-File -FilePath $hashFile -Encoding ascii -NoNewline
+"$hash  N29XInput.exe" | Out-File -FilePath $hashFile -Encoding ascii -NoNewline
 
 $sizeMb = [Math]::Round(((Get-Item $exePath).Length / 1MB), 2)
 Write-Host "[OK] Build succeeded: $exePath ($sizeMb MB)" -ForegroundColor Green

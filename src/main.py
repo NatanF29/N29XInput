@@ -1,4 +1,4 @@
-"""Application entrypoint for xinput-bridge with conditional HidHide UAC elevation."""
+"""Application entrypoint for N29XInput with conditional HidHide UAC elevation."""
 
 from __future__ import annotations
 
@@ -23,9 +23,19 @@ from src.core.hid_cloaker import (
     is_admin,
 )
 
-logger = logging.getLogger("xinput_bridge")
+logger = logging.getLogger("n29xinput")
 
 _UAC_CHECKED_FLAG = "--uac-checked"
+
+
+def set_windows_app_user_model_id() -> None:
+    """Assigns a dedicated Windows AppUserModelID so the taskbar uses N29XInput's icon."""
+    if sys.platform != "win32":
+        return
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("N29.N29XInput.App.2")
+    except Exception:
+        pass
 
 
 def check_hidhide_requires_elevation() -> bool:
@@ -65,7 +75,6 @@ def request_uac_elevation(argv: Sequence[str] | None = None) -> bool:
         script_path = str(Path(__file__).resolve())
         params = subprocess.list2cmdline([script_path, *extra_args])
 
-    # ShellExecuteW returns > 32 on success; <= 32 means user cancelled or error.
     result = ctypes.windll.shell32.ShellExecuteW(
         None,
         "runas",
@@ -78,7 +87,7 @@ def request_uac_elevation(argv: Sequence[str] | None = None) -> bool:
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="xinput-bridge GUI launcher")
+    parser = argparse.ArgumentParser(description="N29XInput GUI launcher")
     parser.add_argument(
         "--no-uac",
         action="store_true",
@@ -111,7 +120,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         devices = discover_input_devices()
         needs_uac = check_hidhide_requires_elevation()
         print(
-            f"xinput-bridge OK | admin={is_admin()} | hidhide_needs_uac={needs_uac} "
+            f"N29XInput OK | admin={is_admin()} | hidhide_needs_uac={needs_uac} "
             f"| profiles={len(profiles)} | devices={len(devices)}"
         )
         return 0
@@ -119,6 +128,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     skip_uac = (
         args.no_uac
         or getattr(args, "uac_checked", False)
+        or os.environ.get("N29XINPUT_NO_UAC") == "1"
         or os.environ.get("XINPUT_BRIDGE_NO_UAC") == "1"
     )
     if not skip_uac and check_hidhide_requires_elevation():
@@ -127,9 +137,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         logger.warning("UAC elevation declined or cancelled; starting in standard user mode.")
 
-    from src.ui.app_window import XInputBridgeApp
+    set_windows_app_user_model_id()
 
-    app = XInputBridgeApp(on_request_elevation=lambda: request_uac_elevation([_UAC_CHECKED_FLAG]))
+    from src.ui.app_window import N29XInputApp
+
+    app = N29XInputApp(on_request_elevation=lambda: request_uac_elevation([_UAC_CHECKED_FLAG]))
     app.mainloop()
     return 0
 

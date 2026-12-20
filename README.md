@@ -1,114 +1,73 @@
-# xinput-bridge
+<div align="center">
+  <img src="assets/n29xinput.png" alt="N29XInput Logo" width="128" />
+  <h1>N29XInput</h1>
+  <p><strong>Emulador portátil de controles Xbox 360 (XInput) para Windows — até 4 controles simultâneos</strong></p>
+  <p>
+    <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=flat-square&logo=windows" alt="Windows 10/11" />
+    <img src="https://img.shields.io/badge/Vers%C3%A3o-2.0.0-10b981?style=flat-square" alt="Versão 2.0.0" />
+    <img src="https://img.shields.io/badge/Port%C3%A1til-.exe%20%C3%BAnico-38bdf8?style=flat-square" alt="Executável Portátil" />
+  </p>
+</div>
 
-Utilitário open-source em Python para Windows que emula controles **Xbox 360 (XInput)** virtuais a partir de **Nintendo Switch Pro**, controles **DirectInput/HID genéricos** e **Teclado & Mouse**, ocultando o controle físico dos jogos via **HidHide** para evitar conflito de duplo input.
+---
 
-## Recursos
+O **N29XInput** permite usar controles que não são reconhecidos nativamente como Xbox no Windows (**Nintendo Switch Pro / Joy-Con**, **PS3**, **PS4** e **controles USB genéricos**) como controles **Xbox 360 (XInput)** em qualquer jogo — evitando conflitos de duplo comando ao ocultar automaticamente o controle físico via **HidHide**.
 
-- **Emulação XInput nativa (ViGEmBus):** Botões digitais, gatilhos analógicos (`0..255`), analógicos L/R (`-32768..32767`) e retorno de vibração (**rumble**).
-- **Modo Invisível (HidHide):** Registra o executável na whitelist (`--app-reg`) e oculta o controle físico dos jogos (`--dev-hide` / `--cloak-on`), restaurando automaticamente (`--dev-unhide` / `--cloak-off`) ao encerrar ou em caso de falha (`atexit`, sinais e `excepthook`).
-- **Leitores Modulares:**
-  - `hidapi`: suporte nativo ao Switch Pro Controller (`057E:2009`) com Report `0x30`, sticks de 12 bits, auto-calibração e HD rumble.
-  - `pygame`: suporte a controles DirectInput/SDL genéricos.
-  - `pynput`: captura de Teclado & Mouse (WASD, setas/mouse, cliques e botões).
-- **Perfis JSON Configuráveis:** Mapeamento 1:1, inversão opcional `A↔B` / `X↔Y` (Nintendo ↔ Xbox), deadzone `radial` ou `axial`, sensibilidade e curva de resposta a `250 Hz` (`4 ms`).
-- **Interface Dark (`customtkinter`):** Seletor de dispositivos e perfis, switch de Modo Invisível e monitor visual em tempo real do controle virtual XInput.
+É um **executável portátil único (`N29XInput.exe`)**: não precisa de instalação, abre direto com tudo embutido e pode ficar rodando discretamente na bandeja do sistema.
 
-## Pré-requisitos (Windows)
+---
 
-- Windows 10 / 11
-- Python 3.11+
-- Drivers **ViGEmBus** e **HidHide** (Nefarius)
+## Funcionalidades
 
-### 1. Instalar / Verificar Drivers
+- **Até 4 controles simultâneos:** 4 abas independentes (`Controle 1` a `Controle 4`) para jogar em multiplayer local sem travamentos e com proteção contra seleção duplicada do mesmo dispositivo.
+- **Ampla compatibilidade:** suporte nativo para **Nintendo Switch Pro / Joy-Con**, **PlayStation 3 (DualShock 3)**, **PlayStation 4 (DualShock 4)** e **controles USB genéricos (DirectInput / HID)**.
+- **Modo Invisível (HidHide):** oculta o controle físico dos jogos mantendo apenas o controle virtual Xbox 360 visível, restaurando tudo automaticamente ao parar ou fechar o programa.
+- **Monitor visual de controle Xbox em tempo real:** desenho interativo mostrando movimento dos analógicos, pressão dos gatilhos (`LT`/`RT`), D-Pad e botões pressionados na hora.
+- **Mapeamento personalizado de botões:** com a emulação parada, clique em qualquer botão ou gatilho no desenho do controle Xbox (ou em **Mapear Botões**), aperte o botão desejado no controle físico e salve seu perfil em JSON.
+- **Perfis prontos inclusos:**
+  - *Switch Pro (Layout Xbox)* — padrão automático sem botões trocados
+  - *Switch Pro (Layout Nintendo)*
+  - *PS4 DualShock 4*
+  - *PS3 DualShock 3 / Sixaxis*
+  - *USB Genérico (DirectInput)*
+- **Bandeja do sistema (System Tray):** ao clicar no **X** para fechar a janela, o aplicativo minimiza para perto do relógio do Windows e continua emulando em segundo plano, com menu para **Abrir N29XInput**, ver o **Status dos Controles** ou **Sair** com segurança.
+- **Suporte a vibração (Rumble):** repassa os efeitos de vibração dos jogos de volta para o controle físico.
 
-Execute o script de setup (como Administrador caso algum driver precise ser instalado):
-
-```powershell
-.\scripts\setup_drivers.ps1
-```
-
-Para apenas verificar o status dos drivers:
-
-```powershell
-.\scripts\setup_drivers.ps1 -CheckOnly
-```
-
-> **Nota:** Se o HidHide for instalado pela primeira vez, reinicie o Windows antes de ativar o Modo Invisível.
-
-### 2. Instalar Dependências Python
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-$env:VGAMEPAD_SKIP_VIGEMBUS_INSTALL = "true"
-pip install -r requirements.txt
-```
-
-> **Por que `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true`?** Evita que o `setup.py` do `vgamepad` abra o instalador MSI interativo do ViGEmBus durante o `pip install` (já tratado pelo `scripts/setup_drivers.ps1`).
+---
 
 ## Como Usar
 
-Inicie a interface gráfica:
+### 1. Pré-requisitos (apenas na primeira vez)
+Para que o Windows crie os controles virtuais e oculte o dispositivo físico, tenha instalados os drivers oficiais:
+- **ViGEmBus** (Nefarius)
+- **HidHide** (Nefarius)
+
+> Você pode instalar/verificar os dois automaticamente rodando `.\scripts\setup_drivers.ps1` no PowerShell como Administrador.
+
+### 2. Baixar e Executar
+1. Baixe o **`N29XInput.exe`** na página de [**Releases**](https://github.com/NatanF29/N29XInput/releases).
+2. Execute o `N29XInput.exe` diretamente (ele é portátil — não precisa instalar; se você salvar perfis personalizados, eles ficam na pasta `profiles/` ao lado do `.exe`).
+3. Na aba desejada (`Controle 1`..`4`), selecione o seu controle físico, escolha o perfil e clique em **Iniciar Emulação**.
+
+---
+
+## Desenvolvimento (Opcional)
+
+Se quiser rodar pelo código-fonte em Python ou gerar o `.exe` localmente:
 
 ```powershell
+# Instalar dependências (evitando o instalador interativo embutido do vgamepad)
+$env:VGAMEPAD_SKIP_VIGEMBUS_INSTALL = "true"
+pip install -r requirements.txt
+
+# Iniciar o app
 python -m src.main
-```
 
-- Se o **HidHide** estiver instalado e exigir privilégios administrativos para alterar regras de ocultação, o `src/main.py` solicitará elevação via **UAC** automaticamente.
-- Caso queira iniciar sem prompt de UAC (ex.: usando apenas Teclado & Mouse ou sem ocultação HidHide):
-
-```powershell
-python -m src.main --no-uac
-```
-
-### Perfis Inclusos (`src/profiles/`)
-
-- `default_switch_pro.json` — **Switch Pro (Layout Xbox)**: inverte `A↔B` e `X↔Y` para a posição padrão Xbox, deadzone radial `0.08`, polling `250 Hz`.
-- `switch_pro_nintendo_layout.json` — **Switch Pro (Layout Nintendo)**: mantém rótulos originais (`A→A`, `B→B`, `X→X`, `Y→Y`).
-- `keyboard_wasd.json` — **Teclado WASD**: perfil otimizado para Teclado & Mouse.
-
-## Estrutura do Projeto
-
-```text
-xinput-bridge/
-├── docs/
-│   └── ARCHITECTURE.md              # Fluxo de dados e arquitetura interna
-├── scripts/
-│   └── setup_drivers.ps1            # Verificação/instalação ViGEmBus e HidHide
-├── src/
-│   ├── core/
-│   │   ├── hid_cloaker.py           # Integração HidHideCLI + fail-safe atexit/crash
-│   │   ├── input_reader.py          # Leitores hidapi (Switch Pro), pygame e pynput
-│   │   ├── mapper.py                # Perfis JSON, deadzone/curvas e loop 250 Hz
-│   │   └── virtual_pad.py           # Wrapper vgamepad.VX360Gamepad + rumble
-│   ├── profiles/                    # Perfis JSON configuráveis
-│   ├── ui/
-│   │   └── app_window.py            # Interface CustomTkinter + Monitor XInput
-│   └── main.py                      # Launcher com verificação condicional de UAC
-├── tests/                           # Testes unitários
-├── .gitignore
-├── README.md
-└── requirements.txt
-```
-
-## Testes
-
-```powershell
+# Executar testes unitários
 python -m unittest discover -s tests -v
+
+# Gerar executável portátil único (dist\N29XInput.exe)
+.\scripts\build_exe.ps1
 ```
 
-## Build do Executável (`xinput-bridge.exe`)
-
-Para gerar localmente um executável único com manifesto UAC (`--uac-admin`) via PyInstaller:
-
-```powershell
-.\scripts\build_exe.ps1 -InstallDeps
-```
-
-O binário será gerado em `dist\xinput-bridge.exe` (junto com `dist\xinput-bridge.exe.sha256`).
-
-### Build Automático no GitHub Actions
-
-Ao enviar uma tag iniciada por `v` (ex.: `git tag v0.1.0; git push origin v0.1.0`), o workflow [.github/workflows/build.yml](.github/workflows/build.yml) executa os testes, gera `xinput-bridge.exe` com `--uac-admin` e publica o artifact `xinput-bridge-windows-x64` na aba **Actions**.
-
-Para mais detalhes sobre o fluxo interno de dados, consulte [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Para detalhes técnicos sobre a arquitetura interna, consulte [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

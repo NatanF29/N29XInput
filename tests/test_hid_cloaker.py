@@ -14,6 +14,7 @@ from src.core.hid_cloaker import (
     HidDeviceInfo,
     HidHideCloaker,
     HidHideCommandError,
+    HidHideCoordinator,
     HidHideNotFoundError,
     HidHidePermissionError,
     _restore_all_on_exit,
@@ -181,6 +182,39 @@ class HidHideCloakerTests(unittest.TestCase):
                 [r"HID\VID_057E&PID_2009\8&1C31F10A&0&0000"],
             )
             self.assertFalse(cloaker.get_cloak_state())
+
+    def test_coordinator_refcounts_multiple_slots(self) -> None:
+        calls: list[list[str]] = []
+
+        def fake_run(cmd, **_kwargs):
+            calls.append(cmd[1:])
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        dev1 = r"HID\VID_057E&PID_2009\7&1111&0&0000"
+        dev2 = r"HID\VID_054C&PID_09CC\7&2222&0&0000"
+        coord = HidHideCoordinator(
+            cloaker_factory=lambda: HidHideCloaker(
+                cli_path=self.fake_cli,
+                auto_restore=False,
+                install_handlers=False,
+            )
+        )
+
+        with patch("src.core.hid_cloaker.subprocess.run", side_effect=fake_run):
+            coord.acquire("slot-1", dev1)
+            coord.acquire("slot-2", dev2)
+            self.assertEqual(set(coord.active_slots), {"slot-1", "slot-2"})
+
+            # Releasing slot-1 unhides dev1 WITHOUT disabling global cloak while slot-2 runs.
+            coord.release("slot-1")
+            self.assertEqual(coord.active_slots, ("slot-2",))
+            self.assertIn(["--dev-unhide", dev1], calls)
+            self.assertFalse(any("--cloak-off" in c for c in calls))
+
+            # Releasing last slot restores dev2 and turns --cloak-off.
+            coord.release("slot-2")
+            self.assertEqual(coord.active_slots, ())
+            self.assertTrue(any("--cloak-off" in c for c in calls))
 
 
 if __name__ == "__main__":

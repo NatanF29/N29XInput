@@ -1,5 +1,6 @@
 vgamepad
 hidapi
 pygame
-pynput
 customtkinter
+Pillow
+pystray

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "name": "PS4 DualShock 4",
+  "description": "Maps Sony DualShock 4 (SDL/DirectInput) buttons and analog triggers to Xbox 360.",
+  "polling_hz": 250,
+  "nintendo_layout": {
+    "swap_ab": false,
+    "swap_xy": false
+  },
+  "button_mapping": {
+    "BTN_0": "A",
+    "BTN_1": "B",
+    "BTN_2": "X",
+    "BTN_3": "Y",
+    "BTN_4": "BACK",
+    "BTN_5": "GUIDE",
+    "BTN_6": "START",
+    "BTN_7": "LS",
+    "BTN_8": "RS",
+    "BTN_9": "LB",
+    "BTN_10": "RB",
+    "BTN_11": "DPAD_UP",
+    "BTN_12": "DPAD_DOWN",
+    "BTN_13": "DPAD_LEFT",
+    "BTN_14": "DPAD_RIGHT",
+    "DPAD_UP": "DPAD_UP",
+    "DPAD_DOWN": "DPAD_DOWN",
+    "DPAD_LEFT": "DPAD_LEFT",
+    "DPAD_RIGHT": "DPAD_RIGHT"
+  },
+  "trigger_mapping": {
+    "left": "ANALOG_LT",
+    "right": "ANALOG_RT",
+    "digital_threshold": 0.5
+  },
+  "sticks": {
+    "left": {
+      "deadzone_mode": "radial",
+      "deadzone": 0.08,
+      "anti_deadzone": 0.0,
+      "sensitivity": 1.0,
+      "response_curve": 1.0,
+      "invert_x": false,
+      "invert_y": false
+    },
+    "right": {
+      "deadzone_mode": "radial",
+      "deadzone": 0.08,
+      "anti_deadzone": 0.0,
+      "sensitivity": 1.0,
+      "response_curve": 1.0,
+      "invert_x": false,
+      "invert_y": false
+    }
+  }
+}

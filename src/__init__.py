@@ -1,1 +1,1 @@
-"""xinput-bridge source package."""
+"""N29XInput source package."""

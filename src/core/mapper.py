@@ -19,16 +19,23 @@ logger = logging.getLogger(__name__)
 
 
 def resolve_profiles_dir() -> Path:
-    """Resolves the profiles directory for both source and PyInstaller frozen builds."""
+    """Resolves the bundled profiles directory for source and PyInstaller frozen builds."""
     if getattr(sys, "frozen", False):
-        external_dir = Path(sys.executable).resolve().parent / "profiles"
-        if external_dir.is_dir():
-            return external_dir
         meipass = getattr(sys, "_MEIPASS", None)
         if meipass:
             bundled = Path(meipass) / "src" / "profiles"
             if bundled.is_dir():
                 return bundled
+        external_dir = Path(sys.executable).resolve().parent / "profiles"
+        if external_dir.is_dir():
+            return external_dir
+    return Path(__file__).resolve().parent.parent / "profiles"
+
+
+def resolve_user_profiles_dir() -> Path:
+    """Resolves the writable persistent profiles directory (adjacent to .exe when frozen)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent / "profiles"
     return Path(__file__).resolve().parent.parent / "profiles"
 
 
@@ -192,6 +199,66 @@ class InputProfile:
         file_path.write_text(json.dumps(self.to_dict(), indent=2) + "\n", encoding="utf-8")
         return file_path
 
+    def flattened_button_mapping(self) -> dict[str, str]:
+        """Returns ``button_mapping`` with any Nintendo A/B or X/Y swaps expanded explicitly."""
+        expanded: dict[str, str] = {}
+        for src, dst in self.button_mapping.items():
+            target = dst
+            if self.nintendo_layout.swap_ab:
+                if target == "A":
+                    target = "B"
+                elif target == "B":
+                    target = "A"
+            if self.nintendo_layout.swap_xy:
+                if target == "X":
+                    target = "Y"
+                elif target == "Y":
+                    target = "X"
+            expanded[src] = target
+        return expanded
+
+    def rebind_input(self, physical_token: str, xbox_target: str) -> InputProfile:
+        """Returns a new ``InputProfile`` mapping ``physical_token`` to ``xbox_target``."""
+        phys = physical_token.strip().upper()
+        target = xbox_target.strip().upper()
+        if not phys or not target:
+            raise ProfileError("physical_token and xbox_target must not be empty.")
+
+        new_map = self.flattened_button_mapping()
+        left_trig = self.trigger_mapping.left
+        right_trig = self.trigger_mapping.right
+
+        # Avoid stale duplicate bindings from the same physical button.
+        if left_trig == phys and target != "LT":
+            left_trig = ""
+        if right_trig == phys and target != "RT":
+            right_trig = ""
+
+        if target == "LT":
+            new_map.pop(phys, None)
+            left_trig = phys
+        elif target == "RT":
+            new_map.pop(phys, None)
+            right_trig = phys
+        else:
+            new_map[phys] = target
+
+        return InputProfile(
+            version=self.version,
+            name=self.name,
+            description=self.description,
+            polling_hz=self.polling_hz,
+            nintendo_layout=NintendoLayoutConfig(swap_ab=False, swap_xy=False),
+            button_mapping=new_map,
+            trigger_mapping=TriggerMappingConfig(
+                left=left_trig,
+                right=right_trig,
+                digital_threshold=self.trigger_mapping.digital_threshold,
+            ),
+            left_stick=self.left_stick,
+            right_stick=self.right_stick,
+        )
+
 
 def load_default_switch_pro_profile() -> InputProfile:
     """Loads ``src/profiles/default_switch_pro.json``."""
@@ -298,8 +365,8 @@ class InputMapper:
     def translate(self, state: ControllerState) -> VirtualPadState:
         """Maps buttons, Nintendo A/B/X/Y swap, triggers, and deadzoned sticks."""
         pressed: set[str] = set()
-        swap_ab = self.profile.nintendo_layout.swap_ab and state.source != "keyboard_mouse"
-        swap_xy = self.profile.nintendo_layout.swap_xy and state.source != "keyboard_mouse"
+        swap_ab = self.profile.nintendo_layout.swap_ab
+        swap_xy = self.profile.nintendo_layout.swap_xy
 
         for src_btn, is_pressed in state.buttons.items():
             if not is_pressed:
@@ -355,6 +422,7 @@ class BridgeEngine:
         on_state: Callable[[VirtualPadState], None] | None = None,
         on_error: Callable[[Exception], None] | None = None,
         spin_margin_seconds: float = 0.0008,
+        slot_name: str = "Slot-1",
     ) -> None:
         self.reader = reader
         self.virtual_pad = virtual_pad
@@ -363,6 +431,7 @@ class BridgeEngine:
         self.on_state = on_state
         self.on_error = on_error
         self.spin_margin_seconds = max(0.0, spin_margin_seconds)
+        self.slot_name = slot_name
 
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
@@ -403,7 +472,7 @@ class BridgeEngine:
 
             self._thread = threading.Thread(
                 target=self._run_loop,
-                name="xinput-bridge-loop",
+                name=f"N29XInput-{self.slot_name}",
                 daemon=True,
             )
             self._thread.start()

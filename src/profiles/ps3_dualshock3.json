@@ -1,38 +1,38 @@
 {
   "version": 1,
-  "name": "Teclado WASD",
-  "description": "Maps WASD (Left Stick), Arrow Keys / Mouse (Right Stick), Space (A), Shift (B), E (X), R (Y), Q/Tab (LB/RB), and Mouse Clicks (LT/RT) to Xbox 360.",
+  "name": "PS3 DualShock 3 / Sixaxis",
+  "description": "Maps Sony DualShock 3 / Sixaxis (DirectInput/HID) buttons and triggers to Xbox 360.",
   "polling_hz": 250,
   "nintendo_layout": {
     "swap_ab": false,
     "swap_xy": false
   },
   "button_mapping": {
-    "A": "A",
-    "B": "B",
-    "X": "X",
-    "Y": "Y",
-    "L": "LB",
-    "R": "RB",
-    "MINUS": "BACK",
-    "PLUS": "START",
-    "HOME": "GUIDE",
-    "LS": "LS",
-    "RS": "RS",
+    "BTN_0": "A",
+    "BTN_1": "B",
+    "BTN_2": "X",
+    "BTN_3": "Y",
+    "BTN_4": "LB",
+    "BTN_5": "RB",
+    "BTN_8": "BACK",
+    "BTN_9": "START",
+    "BTN_10": "LS",
+    "BTN_11": "RS",
+    "BTN_12": "GUIDE",
     "DPAD_UP": "DPAD_UP",
     "DPAD_DOWN": "DPAD_DOWN",
     "DPAD_LEFT": "DPAD_LEFT",
     "DPAD_RIGHT": "DPAD_RIGHT"
   },
   "trigger_mapping": {
-    "left": "ZL",
-    "right": "ZR",
+    "left": "BTN_6",
+    "right": "BTN_7",
     "digital_threshold": 0.5
   },
   "sticks": {
     "left": {
       "deadzone_mode": "radial",
-      "deadzone": 0.0,
+      "deadzone": 0.1,
       "anti_deadzone": 0.0,
       "sensitivity": 1.0,
       "response_curve": 1.0,
@@ -41,7 +41,7 @@
     },
     "right": {
       "deadzone_mode": "radial",
-      "deadzone": 0.0,
+      "deadzone": 0.1,
       "anti_deadzone": 0.0,
       "sensitivity": 1.0,
       "response_curve": 1.0,

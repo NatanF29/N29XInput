@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Checks and installs ViGEmBus and HidHide drivers required by xinput-bridge.
+    Checks and installs ViGEmBus and HidHide drivers required by N29XInput.
 
 .DESCRIPTION
     Verifies whether Nefarius ViGEmBus and Nefarius HidHide are installed on Windows.
@@ -141,7 +141,7 @@ function Install-FromGitHubRelease {
     Write-Host "[*] Querying latest GitHub release for $DisplayName ($Repo)..." -ForegroundColor Cyan
 
     $headers = @{
-        "User-Agent" = "xinput-bridge-setup"
+        "User-Agent" = "N29XInput-setup"
         "Accept"     = "application/vnd.github+json"
     }
     $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 30
@@ -172,7 +172,7 @@ function Install-FromGitHubRelease {
     }
 }
 
-Write-Host "=== xinput-bridge Driver Verification ===" -ForegroundColor Green
+Write-Host "=== N29XInput Driver Verification ===" -ForegroundColor Green
 
 $vigem = Get-ViGEmBusStatus
 $hidhide = Get-HidHideStatus

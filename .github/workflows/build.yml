@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-windows:
-    name: Build xinput-bridge.exe (Windows x64)
+    name: Build N29XInput.exe (Windows x64)
     runs-on: windows-latest
     env:
       VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
@@ -47,20 +47,20 @@ jobs:
       - name: Verify embedded UAC requireAdministrator manifest
         shell: pwsh
         run: |
-          $exe = Resolve-Path "dist\xinput-bridge.exe"
+          $exe = Resolve-Path "dist\N29XInput.exe"
           $bytes = [System.IO.File]::ReadAllBytes($exe)
           $ascii = [System.Text.Encoding]::ASCII.GetString($bytes)
           if ($ascii -notmatch "requireAdministrator") {
-            throw "Embedded UAC requireAdministrator manifest was not found in dist\xinput-bridge.exe!"
+            throw "Embedded UAC requireAdministrator manifest was not found in dist\N29XInput.exe!"
           }
           Write-Host "Verified requireAdministrator manifest in $exe"
 
-      - name: Upload xinput-bridge.exe Artifact
+      - name: Upload N29XInput.exe Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: xinput-bridge-windows-x64
+          name: N29XInput-windows-x64
           path: |
-            dist/xinput-bridge.exe
-            dist/xinput-bridge.exe.sha256
+            dist/N29XInput.exe
+            dist/N29XInput.exe.sha256
           if-no-files-found: error
           retention-days: 90

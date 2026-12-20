@@ -3,7 +3,7 @@
 Wraps the official ``HidHideCLI.exe`` utility to:
 1. Enumerate Device Instance Paths of connected gaming/HID controllers.
 2. Whitelist the running executable (``sys.executable``) via ``--app-reg`` and
-   ensure whitelist mode (``--inv-off``) so only xinput-bridge sees hidden devices.
+   ensure whitelist mode (``--inv-off``) so only N29XInput sees hidden devices.
 3. Hide/unhide target physical controller instance paths and toggle global
    cloaking (``--cloak-on`` / ``--cloak-off``).
 4. Guarantee fail-safe restoration (``--dev-unhide`` + ``--cloak-off``) on context
@@ -42,6 +42,7 @@ _VID_PID_RE = re.compile(r"VID_([0-9A-Fa-f]{4})&PID_([0-9A-Fa-f]{4})")
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 _REGISTRY_LOCK = threading.RLock()
+_CLI_EXEC_LOCK = threading.RLock()
 _ACTIVE_CLOAKERS: weakref.WeakSet[HidHideCloaker] = weakref.WeakSet()
 _ATEXIT_REGISTERED = False
 _SIGNALS_INSTALLED = False
@@ -462,24 +463,25 @@ class HidHideCloaker:
         """Executes ``HidHideCLI.exe`` with sequenced arguments and returns stdout."""
         cmd = [str(self.cli_path), *args]
         logger.debug("Running HidHideCLI command: %s", cmd)
-        try:
-            proc = subprocess.run(
-                cmd,
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-                timeout=self.timeout_seconds,
-                check=False,
-                creationflags=_CREATE_NO_WINDOW,
-            )
-        except FileNotFoundError as exc:
-            raise HidHideNotFoundError(f"HidHideCLI.exe not found: {self.cli_path}") from exc
-        except subprocess.TimeoutExpired as exc:
-            raise HidHideCommandError(
-                f"HidHideCLI timed out after {self.timeout_seconds}s: {' '.join(args)}"
-            ) from exc
-        except OSError as exc:
-            raise HidHideCommandError(f"Failed launching HidHideCLI.exe: {exc}") from exc
+        with _CLI_EXEC_LOCK:
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=self.timeout_seconds,
+                    check=False,
+                    creationflags=_CREATE_NO_WINDOW,
+                )
+            except FileNotFoundError as exc:
+                raise HidHideNotFoundError(f"HidHideCLI.exe not found: {self.cli_path}") from exc
+            except subprocess.TimeoutExpired as exc:
+                raise HidHideCommandError(
+                    f"HidHideCLI timed out after {self.timeout_seconds}s: {' '.join(args)}"
+                ) from exc
+            except OSError as exc:
+                raise HidHideCommandError(f"Failed launching HidHideCLI.exe: {exc}") from exc
 
         combined_output = "\n".join(
             part for part in (proc.stdout.strip(), proc.stderr.strip()) if part
@@ -495,7 +497,7 @@ class HidHideCloaker:
             ):
                 raise HidHidePermissionError(
                     "HidHideCLI.exe access denied (0x0005). "
-                    "Run xinput-bridge as Administrator and close the HidHide GUI client if open."
+                    "Run N29XInput as Administrator and close the HidHide GUI client if open."
                 )
             raise HidHideCommandError(
                 f"HidHideCLI.exe failed (exit code {proc.returncode}): {combined_output or 'no output'}",
@@ -810,3 +812,93 @@ def unhide_controller(device_instance_path: str, *, disable_cloak: bool = True, 
     cloaker.unhide_device(device_instance_path)
     if disable_cloak:
         cloaker.disable_cloak()
+
+
+class HidHideCoordinator:
+    """Reference-counted HidHide manager for up to 4 simultaneous controller slots.
+
+    Ensures that stopping Slot 1 does not call ``--cloak-off`` while Slot 2..4
+    still have hidden physical controllers running.
+    """
+
+    def __init__(self, cloaker_factory: Callable[[], HidHideCloaker] | None = None) -> None:
+        self._lock = threading.RLock()
+        self._cloaker_factory = cloaker_factory or (
+            lambda: HidHideCloaker(auto_restore=True, install_handlers=True)
+        )
+        self._cloaker: HidHideCloaker | None = None
+        # Maps uppercased instance path -> (original_path, set of active slot_ids).
+        self._path_holders: dict[str, tuple[str, set[str]]] = {}
+        self._slot_paths: dict[str, str] = {}
+
+    def _get_cloaker(self) -> HidHideCloaker:
+        if self._cloaker is None:
+            self._cloaker = self._cloaker_factory()
+        return self._cloaker
+
+    @property
+    def active_slots(self) -> tuple[str, ...]:
+        with self._lock:
+            return tuple(self._slot_paths.keys())
+
+    def acquire(self, slot_id: str, device_instance_path: str) -> None:
+        """Hides ``device_instance_path`` on behalf of ``slot_id`` and activates cloaking."""
+        normalized = device_instance_path.strip()
+        if not normalized:
+            raise ValueError("device_instance_path must not be empty.")
+        key = normalized.upper()
+
+        with self._lock:
+            cloaker = self._get_cloaker()
+            cloaker.hide_device(
+                normalized,
+                activate_cloak=True,
+                register_current_app=True,
+            )
+            if key not in self._path_holders:
+                self._path_holders[key] = (normalized, set())
+            self._path_holders[key][1].add(slot_id)
+            self._slot_paths[slot_id] = normalized
+
+    def release(self, slot_id: str, *, raise_on_error: bool = False) -> None:
+        """Releases ``slot_id`` and disables global cloaking only when the last slot stops."""
+        with self._lock:
+            orig_path = self._slot_paths.pop(slot_id, None)
+            if orig_path is None:
+                return
+            key = orig_path.upper()
+            entry = self._path_holders.get(key)
+            should_unhide = False
+            if entry is not None:
+                _, holders = entry
+                holders.discard(slot_id)
+                if not holders:
+                    self._path_holders.pop(key, None)
+                    should_unhide = True
+
+            no_more_active = len(self._path_holders) == 0
+            cloaker = self._cloaker
+
+        if cloaker is None:
+            return
+
+        if no_more_active:
+            cloaker.restore(raise_on_error=raise_on_error)
+            return
+
+        if should_unhide:
+            try:
+                cloaker.unhide_device(orig_path)
+            except Exception:
+                if raise_on_error:
+                    raise
+                logger.warning("Failed unhiding %s when releasing slot %s.", orig_path, slot_id)
+
+    def release_all(self, *, raise_on_error: bool = False) -> None:
+        """Releases all slots and restores HidHide state."""
+        with self._lock:
+            self._path_holders.clear()
+            self._slot_paths.clear()
+            cloaker = self._cloaker
+        if cloaker is not None:
+            cloaker.restore(raise_on_error=raise_on_error)
