@@ -21,6 +21,8 @@ flowchart LR
 
 ## Módulos Principais
 
+- **`src/core/driver_manager.py`**:
+  - Verifica na inicialização se **ViGEmBus** e **HidHide** estão instalados e, se faltar algum, pede confirmação ao usuário e executa os instaladores oficiais embutidos em `assets/drivers/`.
 - **`src/core/hid_cloaker.py`**:
   - `HidHideCloaker`: gerencia `HidHideCLI.exe` com restauração segura (`atexit`, sinais e `excepthook`).
   - `HidHideCoordinator`: coordenação por contagem de referência entre os slots `1..4`, garantindo que parar um controle não desative o cloak dos demais que ainda estejam ativos.

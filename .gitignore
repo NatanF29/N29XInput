@@ -37,6 +37,7 @@ MANIFEST
 *.spec
 *.exe
 *.msi
+assets/drivers/
 
 # Unit test / coverage / linters
 htmlcov/

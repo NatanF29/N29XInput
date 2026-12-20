@@ -67,6 +67,10 @@ if (-not (Test-Path $icoPath) -or -not (Test-Path $pngPath)) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
+Write-Host "[*] Ensuring official ViGEmBus and HidHide installers are present in assets\drivers..." -ForegroundColor Cyan
+& (Join-Path $PSScriptRoot "fetch_drivers.ps1")
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 $pyInstallerArgs = @(
     "-m", "PyInstaller",
     "--noconfirm",

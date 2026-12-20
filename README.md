@@ -37,17 +37,23 @@ O **N29XInput** permite usar controles que não são reconhecidos nativamente co
 
 ## Como Usar
 
-### 1. Pré-requisitos (apenas na primeira vez)
-Para que o Windows crie os controles virtuais e oculte o dispositivo físico, tenha instalados os drivers oficiais:
+### 1. Pré-requisitos (Instalação Automática Embutida)
+Para criar os controles Xbox 360 virtuais e ocultar o controle físico dos jogos, o Windows precisa de dois drivers oficiais:
 - **ViGEmBus** (Nefarius)
 - **HidHide** (Nefarius)
 
-> Você pode instalar/verificar os dois automaticamente rodando `.\scripts\setup_drivers.ps1` no PowerShell como Administrador.
+**Você não precisa procurar nem baixar nada manualmente:** os instaladores oficiais do **ViGEmBus** e do **HidHide** já vêm **embutidos dentro do `N29XInput.exe`**. Na primeira vez que você abrir o programa em um PC sem esses drivers, ele detecta automaticamente o que falta, avisa o usuário e pede confirmação para instalar na hora.
+
+> Caso prefira instalar por fora manualmente antes de abrir o app, você pode baixar direto das páginas oficiais no GitHub:
+> - **ViGEmBus:** https://github.com/nefarius/ViGEmBus/releases
+> - **HidHide:** https://github.com/nefarius/HidHide/releases
 
 ### 2. Baixar e Executar
 1. Baixe o **`N29XInput.exe`** na página de [**Releases**](https://github.com/NatanF29/N29XInput/releases).
-2. Execute o `N29XInput.exe` diretamente (ele é portátil — não precisa instalar; se você salvar perfis personalizados, eles ficam na pasta `profiles/` ao lado do `.exe`).
+2. Execute o `N29XInput.exe` diretamente (ele é portátil — não precisa instalar; se pedir para instalar os drivers na primeira execução, basta confirmar).
 3. Na aba desejada (`Controle 1`..`4`), selecione o seu controle físico, escolha o perfil e clique em **Iniciar Emulação**.
+
+> Se você salvar perfis personalizados, eles ficam salvos na pasta `profiles/` ao lado do `N29XInput.exe`.
 
 ---
 
